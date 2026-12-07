@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Éditeur de textes</title>
+<title>Éditeur GitHub</title>
+<meta name="theme-color" content="#2b4fe6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{
   --bg:#f3f5f8; --fg:#14202e; --card:#ffffff; --bd:#cbd3de; --mut:#5a6778;
@@ -19,8 +23,10 @@ body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);
   font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 main{max-width:760px;margin:0 auto;padding:14px 14px 40px}
-h1{font-size:1.25rem;margin:4px 0 2px}
-.ver{color:var(--mut);font-size:.85rem;margin:0 0 14px}
+header{display:flex;align-items:center;gap:12px;margin:2px 0 14px}
+header img{width:44px;height:44px;border-radius:10px;flex:none}
+h1{font-size:1.25rem;margin:0;line-height:1.15}
+.ver{color:var(--mut);font-size:.85rem;margin:2px 0 0}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 140px}
@@ -29,7 +35,7 @@ select,input[type=text]{width:100%;font:inherit;color:var(--fg);background:var(-
   border:1px solid var(--bd);border-radius:8px;padding:9px 10px}
 button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--fg);
   border-radius:8px;padding:10px 12px;cursor:pointer;text-align:center;text-decoration:none;display:inline-block}
-button.main{background:var(--ac);color:var(--ac-fg);border-color:var(--ac);font-weight:600}
+button.main,.btn.main{background:var(--ac);color:var(--ac-fg);border-color:var(--ac);font-weight:600}
 button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 textarea{width:100%;min-height:48vh;font:inherit;line-height:1.5;color:var(--fg);background:var(--card);
   border:1px solid var(--bd);border-radius:8px;padding:10px;resize:vertical}
@@ -41,15 +47,19 @@ textarea{width:100%;min-height:48vh;font:inherit;line-height:1.5;color:var(--fg)
 .modif.on{display:inline-block}
 .meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 8px;font-size:.85rem;color:var(--mut)}
 .liens{font-size:.9rem;color:var(--mut);margin:10px 0 0}
-.liens a{color:var(--ac)}
 ol{margin:6px 0 0;padding-left:20px}
 .hidden{display:none!important}
 </style>
 </head>
 <body>
 <main>
-  <h1>Éditeur de textes</h1>
-  <p class="ver">Version 0.1 · charge le fichier depuis GitHub, vous le modifiez, puis vous le téléchargez.</p>
+  <header>
+    <img src="icon-192.png" alt="" width="44" height="44">
+    <div>
+      <h1>Éditeur GitHub</h1>
+      <p class="ver">Version 0.2 · textes de vos applis, envoyés ensuite sur GitHub</p>
+    </div>
+  </header>
 
   <section class="card">
     <div class="row">
@@ -108,52 +118,101 @@ var APPS = {
   tora:   { nom: "TORA",   site: "https://tinyvel.github.io/tora/",   depot: "tinyvel/tora",   branche: "main" },
   talmud: { nom: "Talmud", site: "https://tinyvel.github.io/talmud/", depot: "tinyvel/talmud", branche: "main" }
 };
-var FICHIERS = ["objectifs.txt", "atouts.txt", "lexique.txt"];
+/* Liste de secours, utilisée seulement si GitHub ne peut pas lister le dépôt */
+var FICHIERS_DEFAUT = ["objectifs.txt", "atouts.txt", "lexique.txt"];
 /* ================================= */
 
 var $ = function (id) { return document.getElementById(id); };
 var selApp = $("app"), selFic = $("fichier"), autre = $("autre"), zone = $("texte");
-var original = "";   // contenu tel que chargé
-var enCours = 0;     // pour ignorer les réponses périmées
+var original = "";     // contenu tel que chargé
+var enCours = 0;       // pour ignorer les réponses périmées
+var listes = {};       // fichiers .txt trouvés, par application
+var noteListe = "";    // remarque affichée si la liste du dépôt est indisponible
 
-function remplirListes() {
+/* ---------- mémoire du dernier choix ---------- */
+function lireDernier() { try { return JSON.parse(localStorage.getItem("editeur:dernier")) || {}; } catch (e) { return {}; } }
+function ecrireDernier() { try { localStorage.setItem("editeur:dernier", JSON.stringify({ app: selApp.value, fichier: selFic.value })); } catch (e) {} }
+
+/* ---------- listes ---------- */
+function remplirApps() {
   Object.keys(APPS).forEach(function (k) {
     var o = document.createElement("option"); o.value = k; o.textContent = APPS[k].nom; selApp.appendChild(o);
   });
-  FICHIERS.forEach(function (f) {
+}
+
+function remplirFichiers(noms, preferer) {
+  selFic.innerHTML = "";
+  noms.forEach(function (f) {
     var o = document.createElement("option"); o.value = f; o.textContent = f; selFic.appendChild(o);
   });
   var o = document.createElement("option"); o.value = "__autre"; o.textContent = "Autre fichier…"; selFic.appendChild(o);
+  selFic.value = (preferer && noms.indexOf(preferer) >= 0) ? preferer : (noms[0] || "__autre");
+  $("autreBloc").classList.toggle("hidden", selFic.value !== "__autre");
 }
 
+function listerFichiers(cle) {
+  if (listes[cle]) return Promise.resolve(listes[cle]);
+  var a = APPS[cle];
+  return fetch("https://api.github.com/repos/" + a.depot + "/contents/?ref=" + a.branche,
+               { headers: { "Accept": "application/vnd.github+json" } })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (arr) {
+      var noms = arr.filter(function (x) { return x.type === "file" && /\.txt$/i.test(x.name); })
+                    .map(function (x) { return x.name; }).sort();
+      if (!noms.length) throw new Error("aucun fichier .txt");
+      listes[cle] = noms; noteListe = "";
+      return noms;
+    })
+    .catch(function () {
+      noteListe = " Liste du dépôt indisponible : liste par défaut affichée.";
+      return FICHIERS_DEFAUT;
+    });
+}
+
+function changerApp(preferer) {
+  var cle = selApp.value;
+  statut("Lecture du dépôt GitHub…");
+  listerFichiers(cle).then(function (noms) {
+    if (selApp.value !== cle) return;      // l'utilisateur a changé entre-temps
+    remplirFichiers(noms, preferer);
+    charger(false);
+  });
+}
+
+/* ---------- fichier courant ---------- */
 function nomFichier() {
   if (selFic.value === "__autre") return autre.value.trim().replace(/^\/+/, "");
   return selFic.value;
 }
 function cleBrouillon() { return "editeur:" + selApp.value + ":" + nomFichier(); }
-
 function lireBrouillon() { try { return localStorage.getItem(cleBrouillon()); } catch (e) { return null; } }
 function ecrireBrouillon(v) { try { localStorage.setItem(cleBrouillon(), v); } catch (e) {} }
 function effacerBrouillon() { try { localStorage.removeItem(cleBrouillon()); } catch (e) {} }
 
-function statut(msg, type) { var s = $("statut"); s.textContent = msg; s.className = type || ""; }
+function statut(msg, type) {
+  var s = $("statut");
+  s.textContent = msg + (type === "err" ? "" : noteListe);
+  s.className = type || "";
+}
 
 function majInfos() {
   var n = zone.value.length;
   $("compte").textContent = n + (n > 1 ? " caractères" : " caractère");
   $("nom").textContent = nomFichier() || "—";
   $("modif").classList.toggle("on", zone.value !== original);
-  if ($("apercu").classList.contains("hidden") === false) $("apercu").textContent = zone.value;
+  if (!$("apercu").classList.contains("hidden")) $("apercu").textContent = zone.value;
   majLiens();
 }
 
 function majLiens() {
   var a = APPS[selApp.value], f = nomFichier();
   $("lienEnvoi").href = "https://github.com/" + a.depot + "/upload/" + a.branche;
-  $("lienEdition").href = f ? "https://github.com/" + a.depot + "/edit/" + a.branche + "/" + encodeURI(f) : "https://github.com/" + a.depot;
+  $("lienEdition").href = f ? "https://github.com/" + a.depot + "/edit/" + a.branche + "/" + encodeURI(f)
+                            : "https://github.com/" + a.depot;
 }
 
 function charger(forcer) {
+  ecrireDernier();
   var f = nomFichier();
   if (!f) { zone.value = ""; original = ""; statut("Indiquez le nom du fichier.", "err"); majInfos(); return; }
   var a = APPS[selApp.value];
@@ -207,7 +266,8 @@ function telecharger() {
   statut("« " + base + " » téléchargé. Déposez-le maintenant sur GitHub.", "ok");
 }
 
-selApp.addEventListener("change", function () { charger(false); });
+/* ---------- événements ---------- */
+selApp.addEventListener("change", function () { changerApp(null); });
 selFic.addEventListener("change", function () {
   $("autreBloc").classList.toggle("hidden", selFic.value !== "__autre");
   if (selFic.value === "__autre") { autre.focus(); original = ""; zone.value = ""; majInfos(); }
@@ -241,9 +301,16 @@ window.addEventListener("beforeunload", function (e) {
   if (zone.value !== original) { e.preventDefault(); e.returnValue = ""; }
 });
 
-remplirListes();
+/* ---------- démarrage ---------- */
+remplirApps();
+var dernier = lireDernier();
+if (dernier.app && APPS[dernier.app]) selApp.value = dernier.app;
 majLiens();
-charger(false);
+changerApp(dernier.fichier || null);
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(function () {});
+}
 </script>
 </body>
 </html>
