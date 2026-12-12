@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Éditeur GitHub",
   "short_name": "Édition GitHub",
-  "description": "Modifier les textes des applis TORA et Talmud avant de les envoyer sur GitHub.",
+  "description": "Modifier les textes des applis Limoud, TORA et Talmud avant de les envoyer sur GitHub.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

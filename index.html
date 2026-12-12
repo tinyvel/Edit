@@ -57,7 +57,7 @@ ol{margin:6px 0 0;padding-left:20px}
     <img src="icon-192.png" alt="" width="44" height="44">
     <div>
       <h1>Éditeur GitHub</h1>
-      <p class="ver">Version 0.2 · textes de vos applis, envoyés ensuite sur GitHub</p>
+      <p class="ver">Version 0.3 · textes de vos applis, envoyés ensuite sur GitHub</p>
     </div>
   </header>
 
@@ -115,10 +115,12 @@ ol{margin:6px 0 0;padding-left:20px}
 <script>
 /* ===== Réglages à adapter ===== */
 var APPS = {
+  limoud: { nom: "Limoud", site: "https://tinyvel.github.io/Limoud/", depot: "tinyvel/Limoud", branche: "main",
+            defaut: ["objectifs.txt", "atouts.txt", "commentateurs-talmud.txt", "objectifs-torah.txt", "atouts-torah.txt", "commentateurs-torah.txt", "lexique-torah.txt", "objectifs-dirshu.txt", "atouts-dirshu.txt"] },
   tora:   { nom: "TORA",   site: "https://tinyvel.github.io/tora/",   depot: "tinyvel/tora",   branche: "main" },
   talmud: { nom: "Talmud", site: "https://tinyvel.github.io/talmud/", depot: "tinyvel/talmud", branche: "main" }
 };
-/* Liste de secours, utilisée seulement si GitHub ne peut pas lister le dépôt */
+/* Liste de secours, utilisée seulement si GitHub ne peut pas lister le dépôt (chaque appli peut avoir la sienne : « defaut ») */
 var FICHIERS_DEFAUT = ["objectifs.txt", "atouts.txt", "lexique.txt"];
 /* ================================= */
 
@@ -165,7 +167,7 @@ function listerFichiers(cle) {
     })
     .catch(function () {
       noteListe = " Liste du dépôt indisponible : liste par défaut affichée.";
-      return FICHIERS_DEFAUT;
+      return a.defaut || FICHIERS_DEFAUT;
     });
 }
 
