@@ -11,11 +11,11 @@
 <style>
 :root{
   --bg:#f3f5f8; --fg:#14202e; --card:#ffffff; --bd:#cbd3de; --mut:#5a6778;
-  --ac:#243b6b; --ac-fg:#ffffff; --warn:#8a4b00; --warn-bg:#fff2dc; --ok:#17603a;
+  --ac:#243b6b; --ac-fg:#ffffff; --warn:#8a4b00; --warn-bg:#fff2dc; --ok:#17603a; --err:#b3261e;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#10151d; --fg:#e6ebf2; --card:#18202b; --bd:#2e3948; --mut:#9aa7b8;
-        --ac:#8fb0ee; --ac-fg:#0b1426; --warn:#ffcf8a; --warn-bg:#35280f; --ok:#7fd3a0;}
+        --ac:#8fb0ee; --ac-fg:#0b1426; --warn:#ffcf8a; --warn-bg:#35280f; --ok:#7fd3a0; --err:#ff9a92;}
 }
 *{box-sizing:border-box}
 html{height:100%}
@@ -49,6 +49,29 @@ textarea{width:100%;min-height:48vh;font:inherit;line-height:1.5;color:var(--fg)
 .liens{font-size:.9rem;color:var(--mut);margin:10px 0 0}
 ol{margin:6px 0 0;padding-left:20px}
 .hidden{display:none!important}
+.seg{display:flex;margin:0 0 10px}
+.seg button{flex:1;border-radius:0}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.seg button.on{background:var(--ac);color:var(--ac-fg);border-color:var(--ac);font-weight:600}
+.ajout,.lexcarte{border:1px solid var(--bd);border-radius:8px;padding:8px;margin:0 0 8px;background:var(--bg)}
+.ajout label{margin-top:6px}
+.lexcarte.err{border-color:var(--err);border-width:2px}
+.lexcarte.av{border-color:var(--warn);border-width:2px}
+.lexcarte input[type=text]{margin:0 0 6px}
+.l1{display:flex;gap:6px;align-items:flex-start}
+.l1 input{flex:1;min-width:0}
+.l1 input.ab{font-weight:700;font-size:1.1rem}
+.sens{border-top:1px dashed var(--bd);padding-top:6px;margin-top:2px}
+.sens .tete{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--mut);margin:0 0 4px}
+.petit{padding:6px 10px;font-size:.85rem}
+.msg{font-size:.82rem;margin:2px 0 0}
+.msg .e{color:var(--err)}
+.msg .a{color:var(--warn)}
+.sep{font-size:.8rem;font-weight:700;color:var(--mut);margin:12px 0 6px}
+.chk{display:flex;align-items:center;gap:6px;margin:0;color:var(--fg);font-size:.9rem}
+.chk input{width:auto}
+#lexResume{margin:10px 0 6px}
 </style>
 </head>
 <body>
@@ -57,7 +80,7 @@ ol{margin:6px 0 0;padding-left:20px}
     <img src="icon-192.png" alt="" width="44" height="44">
     <div>
       <h1>Éditeur GitHub</h1>
-      <p class="ver">Version 0.3 · textes de vos applis, envoyés ensuite sur GitHub</p>
+      <p class="ver">Version 0.4 · textes de vos applis, envoyés ensuite sur GitHub</p>
     </div>
   </header>
 
@@ -89,6 +112,29 @@ ol{margin:6px 0 0;padding-left:20px}
       <span><span id="nom">—</span> <span id="modif" class="modif">modifié</span></span>
       <span id="compte">0 caractère</span>
     </div>
+    <div id="modeBar" class="seg hidden">
+      <button type="button" id="modeForm" class="on">Formulaire</button>
+      <button type="button" id="modeTexte">Texte brut</button>
+    </div>
+    <div id="formLex" class="hidden">
+      <div class="ajout">
+        <strong>Nouvelle entrée</strong>
+        <label for="ajA">Abréviation (ראשי תיבות)</label>
+        <input type="text" id="ajA" dir="rtl" lang="he" placeholder="ס&quot;ל" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label for="ajD">Développé hébreu</label>
+        <input type="text" id="ajD" dir="rtl" lang="he" placeholder="סבירא ליה" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label for="ajF">Traduction à retenir (facultatif)</label>
+        <input type="text" id="ajF" dir="auto" lang="fr" placeholder="selon lui" autocomplete="off" autocapitalize="off">
+        <button type="button" id="ajBtn" class="main" style="margin-top:8px;width:100%">Ajouter à la liste</button>
+        <div id="ajMsg" class="msg" role="status" aria-live="polite"></div>
+      </div>
+      <div id="lexResume" class="meta"></div>
+      <div class="row">
+        <input type="text" id="lexFiltre" placeholder="Rechercher (hébreu ou français)…" autocomplete="off" autocapitalize="off">
+        <label class="chk"><input type="checkbox" id="lexSeul"> À vérifier seulement</label>
+      </div>
+      <div id="lexListe" style="margin-top:10px"></div>
+    </div>
     <textarea id="texte" dir="auto" spellcheck="true" lang="fr" aria-label="Texte du fichier"></textarea>
     <div id="apercu" dir="auto" class="hidden" aria-label="Aperçu"></div>
     <div class="row" style="margin-top:10px">
@@ -116,7 +162,7 @@ ol{margin:6px 0 0;padding-left:20px}
 /* ===== Réglages à adapter ===== */
 var APPS = {
   limoud: { nom: "Limoud", site: "https://tinyvel.github.io/Limoud/", depot: "tinyvel/Limoud", branche: "main",
-            defaut: ["objectifs.txt", "atouts.txt", "commentateurs-talmud.txt", "objectifs-torah.txt", "atouts-torah.txt", "commentateurs-torah.txt", "lexique-torah.txt", "objectifs-dirshu.txt", "atouts-dirshu.txt"] },
+            defaut: ["objectifs.txt", "atouts.txt", "commentateurs-talmud.txt", "objectifs-torah.txt", "atouts-torah.txt", "commentateurs-torah.txt", "lexique-micra.txt", "lexique-talmud.txt", "lexique-michna-beroura.txt", "objectifs-dirshu.txt", "atouts-dirshu.txt"] },
   tora:   { nom: "TORA",   site: "https://tinyvel.github.io/tora/",   depot: "tinyvel/tora",   branche: "main" },
   talmud: { nom: "Talmud", site: "https://tinyvel.github.io/talmud/", depot: "tinyvel/talmud", branche: "main" }
 };
@@ -197,13 +243,14 @@ function statut(msg, type) {
   s.className = type || "";
 }
 
-function majInfos() {
+function majInfos(depuisForm) {
   var n = zone.value.length;
   $("compte").textContent = n + (n > 1 ? " caractères" : " caractère");
   $("nom").textContent = nomFichier() || "—";
   $("modif").classList.toggle("on", zone.value !== original);
   if (!$("apercu").classList.contains("hidden")) $("apercu").textContent = zone.value;
   majLiens();
+  if (!depuisForm) majAffichage();
 }
 
 function majLiens() {
@@ -259,6 +306,10 @@ function telecharger() {
   var f = nomFichier();
   if (!f) { statut("Indiquez le nom du fichier avant de télécharger.", "err"); return; }
   var base = f.split("/").pop();
+  if (formActif()) {
+    var ne = majValidation();
+    if (ne && !confirm(ne + (ne > 1 ? " lignes comportent" : " ligne comporte") + " une erreur (⛔) : l'appli risque de mal lire ce fichier.\n\nTélécharger quand même ?")) return;
+  }
   var blob = new Blob([zone.value], { type: "text/plain;charset=utf-8" });
   var url = URL.createObjectURL(blob);
   var a = document.createElement("a");
@@ -266,6 +317,287 @@ function telecharger() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   statut("« " + base + " » téléchargé. Déposez-le maintenant sur GitHub.", "ok");
+}
+
+/* ---------- lexiques : saisie par champs ---------- */
+/* ===== lexique:début (fonctions pures, testées hors navigateur) ===== */
+/* Format d'une ligne :  abréviation = développé :: sens français   (plusieurs sens séparés par « / ») */
+function nettoyerHeb(s) {
+  return String(s)
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\u00A0/g, " ")
+    .replace(/[\u05F4\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
+    .replace(/[\u05F3\u2018\u2019\u201A\u201B\u02BC\u00B4`]/g, "'")
+    .replace(/\s+/g, " ").trim();
+}
+function nettoyerFr(s) {
+  return String(s)
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/[\u00A0\u202F]/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+function parseLex(text) {
+  return text.split("\n").map(function (l) {
+    var t = l.trim();
+    if (t === "" || t.charAt(0) === "#") return { k: "raw", t: l };
+    var i = l.indexOf("=");
+    if (i < 0) return { k: "bad", t: l };
+    var reste = l.slice(i + 1).trim();
+    var s = reste.split(/\s+\/\s+/).map(function (p) {
+      var j = p.indexOf("::");
+      return j < 0 ? { d: p.trim(), f: "" } : { d: p.slice(0, j).trim(), f: p.slice(j + 2).trim() };
+    });
+    return { k: "e", a: l.slice(0, i).trim(), s: s };
+  });
+}
+function serialiserLex(lignes) {
+  return lignes.map(function (it) {
+    if (it.k !== "e") return it.t;
+    var ss = it.s.map(function (s) {
+      var d = nettoyerHeb(s.d), f = nettoyerFr(s.f);
+      return (d || f) ? d + (f ? " :: " + f : "") : null;
+    }).filter(function (x) { return x !== null; });
+    return (nettoyerHeb(it.a) + " = " + ss.join(" / ")).replace(/\s+$/, "");
+  }).join("\n");
+}
+function cleDoublon(a) { return nettoyerHeb(a); }
+function compterDoublons(lignes) {
+  var nb = {};
+  lignes.forEach(function (it) {
+    if (it.k !== "e") return;
+    var c = cleDoublon(it.a);
+    if (c) nb[c] = (nb[c] || 0) + 1;
+  });
+  return nb;
+}
+function validerChamp(txt, nom, m, pref, hebreu) {
+  if (/::/.test(txt)) m.push({ n: "err", t: pref + nom + " : « :: » est réservé au séparateur." });
+  if (/\s\/\s/.test(txt)) m.push({ n: "err", t: pref + nom + " : « / » entouré d'espaces sépare deux sens. Utilisez « Ajouter un autre sens »." });
+  else if (/\//.test(txt)) m.push({ n: "av", t: pref + nom + " : évitez « / » à l'intérieur d'un sens." });
+  if (hebreu && /[A-Za-z]/.test(txt)) m.push({ n: "av", t: pref + nom + " : lettres latines dans un champ hébreu." });
+}
+function valider(it, nb) {
+  var m = [];
+  if (it.k === "bad") {
+    m.push({ n: "err", t: "Ligne non reconnue : il manque « = » entre l'abréviation et son développé." });
+    return m;
+  }
+  var a = nettoyerHeb(it.a);
+  if (!a) m.push({ n: "err", t: "Abréviation vide." });
+  else {
+    if (/=|::/.test(a)) m.push({ n: "err", t: "L'abréviation ne peut pas contenir « = » ni « :: »." });
+    if (!/["']/.test(a)) m.push({ n: "av", t: "Aucun guillemet (\") ni apostrophe (') : est-ce bien une abréviation ?" });
+    if (/[A-Za-z0-9]/.test(a)) m.push({ n: "av", t: "Lettres latines ou chiffres dans l'abréviation." });
+    if (/\s/.test(a)) m.push({ n: "av", t: "Espace dans l'abréviation." });
+    if (/[\u0591-\u05C7]/.test(a)) m.push({ n: "av", t: "Voyelles ou signes de cantillation dans l'abréviation (les lignes existantes n'en ont pas)." });
+    if (nb && nb[cleDoublon(a)] > 1) m.push({ n: "av", t: "Abréviation présente sur plusieurs lignes : regroupez les sens sur une seule ligne." });
+  }
+  it.s.forEach(function (s, i) {
+    var pref = it.s.length > 1 ? "Sens " + (i + 1) + " – " : "";
+    var d = nettoyerHeb(s.d), f = nettoyerFr(s.f);
+    if (!d) m.push({ n: "err", t: pref + "développé hébreu vide." });
+    else validerChamp(d, "développé", m, pref, true);
+    if (f) {
+      validerChamp(f, "traduction", m, pref, false);
+      if (/^[«"“]|[»"”]$/.test(f)) m.push({ n: "av", t: pref + "traduction : sans guillemets, l'appli les ajoute elle-même." });
+    }
+  });
+  return m;
+}
+/* ===== lexique:fin ===== */
+
+var lignes = [];          // contenu du formulaire (modèle)
+var cartes = [];          // cartes affichées
+var modeForm = true;      // formulaire (vrai) ou texte brut, pour les fichiers lexique*.txt
+var enApercu = false;
+var RE_LEX = /^lexique[^\/]*\.txt$/i;
+
+function estLexique() { return RE_LEX.test(nomFichier().split("/").pop()); }
+function formActif() { return modeForm && estLexique(); }
+
+function cherche(s) {
+  return nettoyerHeb(s).normalize("NFD").replace(/[\u0300-\u036f\u0591-\u05C7"']/g, "").toLowerCase();
+}
+function txtEntree(it) {
+  return it.k === "e" ? it.a + " " + it.s.map(function (s) { return s.d + " " + s.f; }).join(" ") : it.t;
+}
+function estErr(m) { return m.n === "err"; }
+
+function majAffichage() {
+  var lex = estLexique(), f = lex && modeForm;
+  $("modeBar").classList.toggle("hidden", !lex);
+  $("modeForm").classList.toggle("on", modeForm);
+  $("modeTexte").classList.toggle("on", !modeForm);
+  $("formLex").classList.toggle("hidden", !f);
+  $("basculer").classList.toggle("hidden", f);
+  $("basculer").textContent = enApercu ? "Modifier" : "Aperçu";
+  zone.classList.toggle("hidden", f || enApercu);
+  $("apercu").classList.toggle("hidden", f || !enApercu);
+  if (f) { lignes = parseLex(zone.value); rendreForm(); }
+}
+
+function modifie() {
+  zone.value = serialiserLex(lignes);
+  ecrireBrouillon(zone.value);
+  majInfos(true);
+  majValidation();
+}
+
+function afficherMsgs(box, msgs) {
+  box.innerHTML = "";
+  msgs.forEach(function (m) {
+    var d = document.createElement("div");
+    d.className = m.n === "err" ? "e" : "a";
+    d.textContent = (m.n === "err" ? "⛔ " : "⚠️ ") + m.t;
+    box.appendChild(d);
+  });
+}
+
+function majValidation() {
+  var nb = compterDoublons(lignes), ne = 0, na = 0, n = 0;
+  lignes.forEach(function (it) {
+    if (it.k === "raw") return;
+    n++;
+    var m = valider(it, nb);
+    if (m.some(estErr)) ne++; else if (m.length) na++;
+  });
+  $("lexResume").textContent = n + (n > 1 ? " entrées" : " entrée") + " · " + ne + (ne > 1 ? " erreurs" : " erreur") + " · " + na + (na > 1 ? " avertissements" : " avertissement");
+  cartes.forEach(function (c) {
+    var m = valider(c.it, nb);
+    afficherMsgs(c.msg, m);
+    c.el.className = "lexcarte" + (m.some(estErr) ? " err" : (m.length ? " av" : ""));
+  });
+  return ne;
+}
+
+function champ(valeur, ph, heb) {
+  var i = document.createElement("input");
+  i.type = "text"; i.value = valeur; i.placeholder = ph;
+  i.autocomplete = "off"; i.setAttribute("autocapitalize", "off");
+  if (heb) { i.dir = "rtl"; i.lang = "he"; i.spellcheck = false; } else { i.dir = "auto"; i.lang = "fr"; }
+  return i;
+}
+function lier(i, heb, set) {
+  i.addEventListener("input", function () { set(i.value); modifie(); });
+  i.addEventListener("change", function () {
+    var v = heb ? nettoyerHeb(i.value) : nettoyerFr(i.value);
+    i.value = v; set(v); modifie();
+  });
+}
+function btn(txt, cls, fn) {
+  var b = document.createElement("button");
+  b.type = "button"; b.className = cls || "petit"; b.textContent = txt;
+  b.addEventListener("click", fn);
+  return b;
+}
+function boutonSuppr(it) {
+  return btn("Supprimer", "petit", function () {
+    var nom = it.k === "e" ? (it.a || "(sans abréviation)") : "cette ligne";
+    if (!confirm("Supprimer « " + nom + " » ?")) return;
+    lignes.splice(lignes.indexOf(it), 1);
+    modifie(); rendreForm();
+  });
+}
+
+function creerCarte(it) {
+  var el = document.createElement("div"), msg = document.createElement("div"), l1 = document.createElement("div");
+  msg.className = "msg"; l1.className = "l1";
+  if (it.k === "bad") {
+    var t = champ(it.t, "Ligne", false);
+    t.addEventListener("input", function () { it.t = t.value; modifie(); });
+    t.addEventListener("change", function () {
+      lignes[lignes.indexOf(it)] = parseLex(t.value)[0];
+      modifie(); rendreForm();
+    });
+    l1.appendChild(t); l1.appendChild(boutonSuppr(it));
+    el.appendChild(l1); el.appendChild(msg);
+    return { el: el, it: it, msg: msg };
+  }
+  var a = champ(it.a, "Abréviation", true);
+  a.className = "ab";
+  lier(a, true, function (v) { it.a = v; });
+  l1.appendChild(a); l1.appendChild(boutonSuppr(it));
+  var sensBox = document.createElement("div");
+  function remplir() {
+    sensBox.innerHTML = "";
+    it.s.forEach(function (s, k) {
+      var b = document.createElement("div"); b.className = "sens";
+      if (it.s.length > 1) {
+        var h = document.createElement("div"); h.className = "tete";
+        var sp = document.createElement("span"); sp.textContent = "Sens " + (k + 1);
+        h.appendChild(sp);
+        h.appendChild(btn("Retirer ce sens", "petit", function () { it.s.splice(k, 1); remplir(); modifie(); }));
+        b.appendChild(h);
+      }
+      var d = champ(s.d, "Développé hébreu", true), f = champ(s.f, "Traduction à retenir (facultatif)", false);
+      lier(d, true, function (v) { s.d = v; });
+      lier(f, false, function (v) { s.f = v; });
+      b.appendChild(d); b.appendChild(f); sensBox.appendChild(b);
+    });
+  }
+  remplir();
+  el.appendChild(l1); el.appendChild(sensBox);
+  el.appendChild(btn("+ Ajouter un autre sens", "petit", function () {
+    it.s.push({ d: "", f: "" }); remplir(); modifie();
+    var bs = sensBox.querySelectorAll(".sens"); bs[bs.length - 1].querySelector("input").focus();
+  }));
+  el.appendChild(msg);
+  return { el: el, it: it, msg: msg };
+}
+
+function rendreForm() {
+  var liste = $("lexListe"); liste.innerHTML = ""; cartes = [];
+  var q = cherche($("lexFiltre").value), seul = $("lexSeul").checked, nb = compterDoublons(lignes);
+  var sep = null, aff = 0, trouve = 0;
+  lignes.forEach(function (it) {
+    if (it.k === "raw") {
+      var m = /^#\s*-{2,}\s*(.*?)\s*-{2,}\s*$/.exec(it.t.trim());
+      if (m) sep = m[1];
+      return;
+    }
+    if (q && cherche(txtEntree(it)).indexOf(q) < 0) return;
+    if (seul && !valider(it, nb).length) return;
+    trouve++;
+    if (aff >= 150) return;
+    if (sep) {
+      var h = document.createElement("div"); h.className = "sep"; h.textContent = sep;
+      liste.appendChild(h); sep = null;
+    }
+    var c = creerCarte(it); liste.appendChild(c.el); cartes.push(c); aff++;
+  });
+  var note = "";
+  if (!trouve) note = "Aucune entrée à afficher.";
+  else if (trouve > aff) note = "… et " + (trouve - aff) + " autres entrées : précisez la recherche pour les voir.";
+  if (note) { var p = document.createElement("p"); p.className = "liens"; p.textContent = note; liste.appendChild(p); }
+  majValidation();
+}
+
+function ajouterEntree() {
+  var a = nettoyerHeb($("ajA").value), d = nettoyerHeb($("ajD").value), f = nettoyerFr($("ajF").value);
+  var nouvelle = { k: "e", a: a, s: [{ d: d, f: f }] };
+  var pb = valider(nouvelle, null), box = $("ajMsg");
+  var errs = pb.filter(estErr);
+  afficherMsgs(box, pb);
+  if (errs.length) return;
+  var existante = null;
+  lignes.forEach(function (it) { if (it.k === "e" && cleDoublon(it.a) === cleDoublon(a)) existante = existante || it; });
+  if (existante) {
+    var deja = existante.s.some(function (s) { return nettoyerHeb(s.d) === d; });
+    if (deja) { afficherMsgs(box, [{ n: "err", t: "Cette abréviation existe déjà avec ce développé." }]); return; }
+    if (!confirm("« " + a + " » existe déjà.\n\nOK = ajouter ce développé comme sens supplémentaire de la même ligne.\nAnnuler = ne rien ajouter.")) return;
+    existante.s.push({ d: d, f: f });
+  } else {
+    if (pb.length && !confirm("Il y a des avertissements (voir sous le bouton).\n\nAjouter quand même ?")) return;
+    var p = lignes.length;
+    while (p > 0 && lignes[p - 1].k === "raw" && lignes[p - 1].t.trim() === "") p--;
+    lignes.splice(p, 0, nouvelle);
+  }
+  $("ajA").value = ""; $("ajD").value = ""; $("ajF").value = "";
+  $("lexFiltre").value = a; $("lexSeul").checked = false;
+  modifie(); rendreForm();
+  afficherMsgs(box, []);
+  statut("« " + a + " » ajouté. Il est dans la liste ci-dessous ; pensez à télécharger le fichier.", "ok");
+  $("ajA").focus();
 }
 
 /* ---------- événements ---------- */
@@ -292,12 +624,16 @@ $("choix").addEventListener("change", function () {
   this.value = "";
 });
 $("basculer").addEventListener("click", function () {
-  var ap = $("apercu"), voir = ap.classList.contains("hidden");
-  ap.classList.toggle("hidden", !voir);
-  zone.classList.toggle("hidden", voir);
-  ap.textContent = zone.value;
-  this.textContent = voir ? "Modifier" : "Aperçu";
+  enApercu = !enApercu;
+  $("apercu").textContent = zone.value;
+  majAffichage();
 });
+$("modeForm").addEventListener("click", function () { modeForm = true; enApercu = false; majAffichage(); });
+$("modeTexte").addEventListener("click", function () { modeForm = false; enApercu = false; majAffichage(); });
+$("ajBtn").addEventListener("click", ajouterEntree);
+$("ajF").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); ajouterEntree(); } });
+$("lexFiltre").addEventListener("input", rendreForm);
+$("lexSeul").addEventListener("change", rendreForm);
 zone.addEventListener("input", function () { ecrireBrouillon(zone.value); majInfos(); });
 window.addEventListener("beforeunload", function (e) {
   if (zone.value !== original) { e.preventDefault(); e.returnValue = ""; }
